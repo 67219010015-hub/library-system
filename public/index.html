@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบยืม-คืนหนังสือห้องสมุด</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>📚 ระบบยืม-คืนหนังสือห้องสมุด</h1>
+    <p>Library Borrow & Return System</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>เพิ่มหนังสือ</h2>
+      <form id="bookForm">
+        <input id="title" placeholder="ชื่อหนังสือ" required>
+        <input id="author" placeholder="ชื่อผู้แต่ง" required>
+        <input id="quantity" type="number" min="1"
+          placeholder="จำนวนเล่ม" required>
+        <button type="submit">เพิ่มหนังสือ</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>เพิ่มสมาชิก</h2>
+      <form id="memberForm">
+        <input id="memberName" placeholder="ชื่อสมาชิก" required>
+        <input id="phone" placeholder="เบอร์โทรศัพท์">
+        <button type="submit">เพิ่มสมาชิก</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>ยืมหนังสือ</h2>
+      <form id="borrowForm">
+        <select id="borrowBook" required></select>
+        <select id="borrowMember" required></select>
+        <label>กำหนดวันคืน</label>
+        <input id="dueDate" type="date" required>
+        <button type="submit">ยืนยันการยืม</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>รายการหนังสือ</h2>
+      <div id="bookList"></div>
+    </section>
+
+    <section>
+      <h2>ประวัติการยืม-คืน</h2>
+      <div id="loanList"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
