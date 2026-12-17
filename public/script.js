@@ -4,12 +4,15 @@ const $ = (id) => document.getElementById(id);
 
 // ฟังก์ชันเชื่อมต่อ API
 async function api(url, options = {}) {
+  const headers = { ...options.headers };
+
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+
   const response = await fetch(url, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    }
+    headers
   });
 
   const data = await response.json();
@@ -26,13 +29,21 @@ $("bookForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   try {
+    const formData = new FormData();
+
+    formData.append("title", $("title").value);
+    formData.append("author", $("author").value);
+    formData.append("quantity", $("quantity").value);
+
+    const coverFile = $("cover").files[0];
+
+    if (coverFile) {
+      formData.append("cover", coverFile);
+    }
+
     await api("/api/books", {
       method: "POST",
-      body: JSON.stringify({
-        title: $("title").value,
-        author: $("author").value,
-        quantity: Number($("quantity").value)
-      })
+      body: formData
     });
 
     alert("เพิ่มหนังสือสำเร็จ");
@@ -72,6 +83,7 @@ async function loadBooks() {
     $("bookList").innerHTML = `
       <table>
         <tr>
+          <th>รูปปก</th>
           <th>ชื่อหนังสือ</th>
           <th>ผู้แต่ง</th>
           <th>จำนวนทั้งหมด</th>
@@ -80,6 +92,17 @@ async function loadBooks() {
         </tr>
         ${books.map(b => `
           <tr>
+            <td>
+              ${
+                b.cover
+                  ? `<img
+                      src="${escapeHTML(b.cover)}"
+                      alt="ปกหนังสือ"
+                      class="book-cover"
+                    >`
+                  : "ไม่มีรูป"
+              }
+            </td>
             <td>${escapeHTML(b.title)}</td>
             <td>${escapeHTML(b.author)}</td>
             <td>${b.quantity}</td>

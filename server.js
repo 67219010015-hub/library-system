@@ -1,9 +1,57 @@
 const express = require("express");
 const Database = require("better-sqlite3");
 const path = require("path");
-
+const fs = require("fs");
+const crypto = require("crypto");
+const multer = require("multer");
 const app = express();
 const db = new Database("library.db");
+// สร้างโฟลเดอร์เก็บรูปปกหนังสือ
+const uploadDir = path.join(__dirname, "public", "uploads");
+
+fs.mkdirSync(uploadDir, { recursive: true });
+
+// ตั้งค่าการอัปโหลดรูป
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+
+  filename: (req, file, cb) => {
+    const extensions = {
+      "image/jpeg": ".jpg",
+      "image/png": ".png",
+      "image/webp": ".webp"
+    };
+
+    const ext = extensions[file.mimetype];
+
+    cb(
+      null,
+      `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`
+    );
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error("รองรับเฉพาะไฟล์ JPG, PNG และ WEBP"));
+    }
+
+    cb(null, true);
+  }
+});
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
@@ -36,6 +84,13 @@ db.exec(`
   );
 `);
 
+// เพิ่มช่องเก็บชื่อไฟล์รูปปกให้ฐานข้อมูลเดิม
+const bookColumns = db.prepare("PRAGMA table_info(books)").all();
+
+if (!bookColumns.some(column => column.name === "cover")) {
+  db.exec("ALTER TABLE books ADD COLUMN cover TEXT");
+}
+
 // ดูรายการหนังสือ
 app.get("/api/books", (req, res) => {
   const books = db.prepare(`
@@ -50,21 +105,33 @@ app.get("/api/books", (req, res) => {
   res.json(books);
 });
 
-// เพิ่มหนังสือ
-app.post("/api/books", (req, res) => {
-  const { title, author, quantity } = req.body;
+// เพิ่มหนังสือพร้อมรูปปก
+app.post("/api/books", upload.single("cover"), (req, res) => {
+  const title = String(req.body.title || "").trim();
+  const author = String(req.body.author || "").trim();
+  const quantity = Number(req.body.quantity);
 
-  if (!title || !author ||
-      !Number.isInteger(quantity) || quantity < 1) {
+  if (
+    !title ||
+    !author ||
+    !Number.isInteger(quantity) ||
+    quantity < 1
+  ) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+
     return res.status(400).json({
       message: "กรุณากรอกข้อมูลหนังสือให้ถูกต้อง"
     });
   }
 
+  const cover = req.file
+    ? `/uploads/${req.file.filename}`
+    : null;
+
   const result = db.prepare(`
-    INSERT INTO books (title, author, quantity)
-    VALUES (?, ?, ?)
-  `).run(title, author, quantity);
+    INSERT INTO books (title, author, quantity, cover)
+    VALUES (?, ?, ?, ?)
+  `).run(title, author, quantity, cover);
 
   res.json({
     message: "เพิ่มหนังสือสำเร็จ",
@@ -223,6 +290,25 @@ app.post("/api/return/:id", (req, res) => {
   `).run(today, id);
 
   res.json({ message: "คืนหนังสือสำเร็จ" });
+});
+
+// จัดการข้อผิดพลาดจากการอัปโหลดรูป
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({
+        message: "รูปภาพต้องมีขนาดไม่เกิน 5 MB"
+      });
+    }
+  }
+
+  if (err) {
+    return res.status(400).json({
+      message: err.message || "อัปโหลดรูปไม่สำเร็จ"
+    });
+  }
+
+  next();
 });
 
 // เปิดเซิร์ฟเวอร์
